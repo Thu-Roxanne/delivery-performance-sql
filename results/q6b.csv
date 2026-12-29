@@ -1,0 +1,5 @@
+delivery_result,reviewed_orders,reviewed_before_delivery_pct,avg_score_still_waiting,avg_score_after_delivery
+1. On time,89182,0.2,3.97,4.29
+2. 1 to 3 days late,1851,22.5,1.72,3.75
+3. 4 to 7 days late,1748,77.3,1.64,3.69
+4. 8 or more days late,2779,97.3,1.65,3.37
