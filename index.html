@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delivery performance analysis in SQL | Roxanne</title>
+<meta name="description" content="SQL analysis of 96,203 marketplace orders: where deliveries run late, why, and what to do about it.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Delivery Performance Analysis in SQL">
+<meta property="og:description" content="SQL analysis of 96,203 marketplace orders: where deliveries run late, why, and what to do about it.">
+<meta property="og:url" content="https://thu-roxanne.github.io/delivery-performance-sql/">
+<meta property="og:image" content="https://thu-roxanne.github.io/delivery-performance-sql/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="Bar chart of late orders by month, with November 2017, February 2018 and March 2018 highlighted">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:light dark;--bg:#fff;--ink:#17222e;--mut:#5a6775;--line:#dfe4ea;--band:#f1f5f9;--bar:#2a78d6;--soft:#a9c8ee;--link:#1c5cab}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12181f;--ink:#edf1f5;--mut:#a3afbc;--line:#2c3641;--band:#1b232c;--bar:#3987e5;--soft:#31557f;--link:#8ab8f0}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#12181f;--ink:#edf1f5;--mut:#a3afbc;--line:#2c3641;--band:#1b232c;--bar:#3987e5;--soft:#31557f;--link:#8ab8f0}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+main,.top{max-width:940px;margin:0 auto;padding:0 20px}.top{display:flex;justify-content:space-between;align-items:center;padding-top:18px;font-size:15px}
+a{color:var(--link)}button{font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible,.hit:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+h1{font-size:clamp(30px,5.4vw,46px);line-height:1.12;letter-spacing:-.02em;margin:44px 0 14px;max-width:18ch;text-wrap:balance}
+h2{font-size:25px;line-height:1.25;letter-spacing:-.01em;margin:60px 0 8px;text-wrap:balance}p{margin:0 0 14px;max-width:68ch}.lead{font-size:19px;color:var(--mut)}.mut{color:var(--mut);font-size:15px}
+.k{display:grid;grid-template-columns:repeat(5,1fr);background:var(--band);border-radius:8px;margin:30px 0 0}.k div{padding:16px 18px}.k b{display:block;font-size:27px;line-height:1.2}.k span{font-size:14px;color:var(--mut)}
+figure{margin:18px 0 0}svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--mut);font-size:13px}svg .v,svg .n{fill:var(--ink)}.grid{stroke:var(--line)}
+.hit{fill:transparent}.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:7px 10px;border-radius:6px;opacity:0;z-index:2}
+details{margin-top:10px;font-size:15px}summary{cursor:pointer;color:var(--link)}table{border-collapse:collapse;margin-top:8px;width:100%;font-variant-numeric:tabular-nums}th,td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);text-align:left}td.r,th.r{text-align:right}
+.so{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.so b{font-weight:600}li{margin-bottom:8px;max-width:68ch}ul{padding-left:20px}footer{margin:64px 0 50px;padding-top:18px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}
+.wrap{overflow-x:auto}@media(max-width:700px){.k{grid-template-columns:1fr 1fr}h2{margin-top:46px}}
+pre{background:var(--band);border-radius:8px;padding:16px 18px;overflow-x:auto;font:14px/1.55 Consolas,"SF Mono",Menlo,monospace;margin:14px 0 0}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:0 0 8px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style></head><body>
+<div class="top"><a href="https://github.com/Thu-Roxanne">Roxanne on GitHub</a><button id="th" type="button">Dark theme</button></div>
+<main>
+<h1>Why do online orders arrive late?</h1>
+<p class="lead">I analysed 96,203 delivered orders from Olist, a Brazilian online marketplace, using SQL. The orders were placed from January 2017 to August 2018 and are real. The business request is a scenario for my portfolio.</p>
+<p><a href="https://github.com/Thu-Roxanne/delivery-performance-sql">See the SQL code</a></p>
+<div class="k"><div><b>93.2%</b><span>Delivered orders that arrived on time</span></div><div><b>6,531</b><span>Late orders</span></div><div><b>12.5 days</b><span>Average delivery time</span></div><div><b>24.3 days</b><span>Average promised time</span></div><div><b>10.6 days</b><span>Average delay when late</span></div></div>
+<p class="mut" style="margin-top:12px">Late means the parcel arrived after the promised date. Another 1,699 orders had not arrived by the end of the data, although their promised date had passed. If they count as late, the on-time rate is 91.6%.</p>
+
+<h2>Three months hold almost half of the late orders</h2>
+<p>November 2017, February 2018 and March 2018 had 21.7% of all orders, but 48.4% of all late orders.</p>
+<figure><div id="c1"></div></figure>
+<p class="so"><b>Recommendation:</b> promise later delivery dates when carrier times start to rise. In March 2018 the average promise was 22.7 days, shorter than January's 26.9, although parcels spent longer with the carrier.</p>
+
+<h2>Most of the delay comes after the seller ships</h2>
+<p>Late orders spent 27.9 days with the carrier on average, against 8.0 days for on-time orders. Seller time also doubled, but it explains far fewer of the extra days.</p>
+<figure><div id="c2"></div></figure>
+<p style="margin-top:18px">Sellers still matter. When the seller shipped after the deadline, 21.1% of those orders arrived late. When the seller shipped in time, only 5.4% did.</p>
+<p class="so"><b>Recommendation:</b> check the carrier stage and the promised dates first. Then contact the sellers that miss their shipping deadline most often.</p>
+
+<h2>Rio de Janeiro has the biggest problem</h2>
+<p>12.1% of orders to Rio de Janeiro were late, against 6.8% in the whole country. That is about 659 more late orders than expected for its size.</p>
+<figure><div id="c3"></div></figure>
+<p class="so"><b>Recommendation:</b> review deliveries to Rio de Janeiro first. Alagoas has a higher late rate (21.5%), but only 396 orders.</p>
+
+<h2>Low scores often come from customers still waiting</h2>
+<p>On-time orders score 4.29 out of 5 on average. Orders 4 to 7 days late score 2.10, but 77.3% of those customers wrote the review before the parcel arrived.</p>
+<figure><div id="c4"></div></figure>
+<p class="so"><b>Recommendation:</b> warn customers before the promised date passes, and ask for the review only after delivery.</p>
+
+<h2>How I did it</h2>
+<ul><li><b>Checked</b> the raw data for missing dates, impossible dates and duplicates.</li>
+<li><b>Cleaned</b> 99,441 orders into one table with one row per order. A log accounts for every order left out.</li>
+<li><b>Analysed</b> it with joins, common table expressions and window functions.</li></ul>
+<p>One detail changed the result. Promised dates are stored as midnight, so comparing full timestamps marks parcels as late even when they arrive on the promised day. That gives 7,822 late orders. Comparing dates only gives 6,531:</p>
+<pre><code>CASE WHEN DATE(o.order_delivered_customer_date)
+        &gt; DATE(o.order_estimated_delivery_date) THEN 1 ELSE 0 END AS is_late</code></pre>
+
+<h2>What this data cannot show</h2>
+<ul><li>There are no carrier names, so carriers cannot be compared. A late parcel may also mean the promised date was too early.</li>
+<li>Late delivery and low scores go together. This does not prove that lateness alone caused them.</li>
+<li>The data ends in 2018 and covers one marketplace.</li></ul>
+<footer>Data: <a href="https://github.com/olist/work-at-olist-data">Olist public e-commerce dataset</a>, published by Olist under the MIT License. Cleaned and summarised for this project.</footer>
+</main><div class="tip" id="tip"></div>
+<script>
+const M=[["Jan 17", 2.9, 750], ["Feb 17", 3.0, 1653], ["Mar 17", 4.6, 2546], ["Apr 17", 6.6, 2303], ["May 17", 3.0, 3545], ["Jun 17", 3.0, 3135], ["Jul 17", 2.8, 3872], ["Aug 17", 2.9, 4193], ["Sep 17", 4.4, 4150], ["Oct 17", 4.2, 4478], ["Nov 17", 12.4, 7288], ["Dec 17", 7.5, 5513], ["Jan 18", 5.7, 7069], ["Feb 18", 14.1, 6555], ["Mar 18", 19.0, 7003], ["Apr 18", 4.5, 6798], ["May 18", 6.6, 6749], ["Jun 18", 1.2, 6096], ["Jul 18", 3.4, 6156], ["Aug 18", 6.2, 6351]],S=[["Rio de Janeiro", 659, 12.1, 12310], ["Bahia", 175, 12.2, 3253], ["Ceará", 90, 13.8, 1273], ["Espírito Santo", 79, 10.7, 1992], ["Maranhão", 77, 17.5, 713], ["Alagoas", 58, 21.5, 396]],R=[["1 to 3 days late", 1.72, 3.75, 22.5], ["4 to 7 days late", 1.64, 3.69, 77.3], ["8 or more days late", 1.65, 3.37, 97.3]],T=[["On time", 3.0, 8.0], ["Late", 6.0, 27.9]];
+const tip=document.getElementById('tip'),$=id=>document.getElementById(id),nf=n=>n.toLocaleString('en-GB');
+function tbl(h,rows){return `<details><summary>Show the numbers</summary><div class="wrap"><table><thead><tr>${h.map((x,i)=>`<th class="${i?'r':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((x,i)=>`<td class="${i?'r':''}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`}
+const hit=(x,y,w,h,t)=>`<rect class="hit" tabindex="0" role="img" x="${x}" y="${y}" width="${w}" height="${h}" data-t="${t}" aria-label="${t}"/>`;
+const bar=(x,y,w,h,c)=>`<path d="M${x} ${y}h${w-3}q3 0 3 3v${h-6}q0 3-3 3h${-w+3}z" fill="var(--${c})"/>`;
+const svg=(W,H,n,s)=>`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${n}">${s}</svg>`,cap=t=>`<p class="mut" style="margin:0 0 6px">${t}</p>`,key=a=>`<div class="key">${a.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join('')}</div>`;
+function draw(){const sm=innerWidth<620,W=sm?420:900;let s='';
+ {const H=sm?270:310,L=44,B=H-28,w=(W-L)/M.length,y=v=>B-(B-24)*v/20,hot=[10,13,14];for(let t=0;t<=20;t+=5)s+=`<line class="grid" x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}"/><text x="${L-8}" y="${y(t)+4}" text-anchor="end">${t}%</text>`;
+ M.forEach((r,j)=>{const x=L+j*w+w*.16,b=w*.68,h=B-y(r[1]);s+=`<path d="M${x} ${B}v${-h+3}q0-3 3-3h${b-6}q3 0 3 3v${h-3}z" fill="var(--${hot.includes(j)?'bar':'soft'})"/>`;if(j%(sm?5:2)==0)s+=`<text x="${x+b/2}" y="${H-8}" text-anchor="middle">${r[0]}</text>`;if(hot.includes(j)&&!(sm&&j==13))s+=`<text class="v" x="${x+b/2}" y="${y(r[1])-7}" text-anchor="middle">${r[1].toFixed(1)}%</text>`;s+=hit(L+j*w,0,w,B,`${r[0]}: ${r[1]}% late of ${nf(r[2])} orders`)});
+ $('c1').innerHTML=cap('Late orders by purchase month, % of delivered orders')+svg(W,H,'Late orders by month',s)+tbl(['Month','Late','Delivered orders'],M.map(r=>[r[0],r[1]+'%',nf(r[2])]))}
+ s='';{const L=72,k=(W-L-(sm?50:70))/34;T.forEach((r,j)=>{const y=j*50+4,a=r[1]*k,c=r[2]*k;s+=`<text class="n" x="${L-10}" y="${y+23}" text-anchor="end">${r[0]}</text><rect x="${L}" y="${y}" width="${a-2}" height="34" fill="var(--soft)"/>${bar(L+a,y,c,34,'bar')}<text class="v" x="${L+a+c+8}" y="${y+22}">${(r[1]+r[2]).toFixed(1)}</text>`+hit(0,y-4,W,44,`${r[0]}: ${r[1].toFixed(1)} days with the seller, ${r[2].toFixed(1)} days with the carrier`)});
+ $('c2').innerHTML=cap('Average days from purchase to delivery')+key([['soft','With the seller'],['bar','With the carrier']])+svg(W,94,'Average days by stage',s)+tbl(['Order','Seller days','Carrier days'],T.map(r=>[r[0],r[1].toFixed(1),r[2].toFixed(1)]))}
+ s='';{const L=sm?118:140;S.forEach((r,j)=>{const y=j*34,w=(W-L-(sm?48:60))*r[1]/S[0][1];s+=`<text class="n" x="${L-10}" y="${y+21}" text-anchor="end">${r[0]}</text>${bar(L,y+5,w,22,j?'soft':'bar')}<text class="v" x="${L+w+8}" y="${y+21}">+${r[1]}</text>`+hit(0,y,W,34,`${r[0]}: ${r[1]} more late orders than expected, ${r[2]}% late`)});
+ $('c3').innerHTML=cap('Late orders above what the national late rate would give, top 6 states')+svg(W,S.length*34,'Extra late orders by state',s)+tbl(['State','Extra late orders','Late rate','Orders'],S.map(r=>[r[0],'+'+r[1],r[2]+'%',nf(r[3])]))}
+ s='';{const L=sm?142:160,k=(W-L-50)/5;R.forEach((r,j)=>{const y=j*70;s+=`<text class="n" x="${L-10}" y="${y+31}" text-anchor="end">${r[0]}</text>`;[[r[1],'soft','still waiting'],[r[2],'bar','after delivery']].forEach(([v,c,t],i)=>{const q=y+4+i*24;s+=bar(L,q,v*k,22,c)+`<text class="v" x="${L+v*k+8}" y="${q+16}">${v.toFixed(2)}</text>`+hit(0,q-1,W,24,`${r[0]}, reviewed ${t}: ${v.toFixed(2)} out of 5`)})});
+ $('c4').innerHTML=cap('Average review score out of 5 for late orders, by when the customer wrote the review')+key([['soft','While still waiting'],['bar','After delivery']])+svg(W,196,'Review scores for late orders',s)+tbl(['Delivery','Reviewed while waiting','Score while waiting','Score after delivery'],R.map(r=>[r[0],r[3]+'%',r[1].toFixed(2),r[2].toFixed(2)]))}
+}
+draw();let ww=innerWidth<620;addEventListener('resize',()=>{if(ww!=innerWidth<620){ww=!ww;draw()}});
+function show(e,x,y){tip.textContent=e.dataset.t;tip.style.opacity=1;tip.style.left=Math.max(6,Math.min(x+12,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(6,y-42)+'px'}
+addEventListener('pointermove',e=>{const h=e.target.closest&&e.target.closest('.hit');h?show(h,e.clientX,e.clientY):tip.style.opacity=0});
+addEventListener('focusin',e=>{if(e.target.matches('.hit')){const b=e.target.getBoundingClientRect();show(e.target,b.x,b.y+30)}else tip.style.opacity=0});
+const root=document.documentElement,th=$('th');let d=matchMedia('(prefers-color-scheme:dark)').matches;const lb=()=>th.textContent=d?'Light theme':'Dark theme';lb();th.onclick=()=>{d=!d;root.dataset.theme=d?'dark':'light';lb()};
+</script></body></html>
